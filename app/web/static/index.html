@@ -1,0 +1,461 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Weizhi 素材库</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #f5f7fb;
+        --panel: #ffffff;
+        --text: #1d2733;
+        --muted: #667085;
+        --line: #d8dee8;
+        --accent: #2f6fed;
+        --accent-soft: #eaf1ff;
+        --success: #0f766e;
+        --danger: #b42318;
+        --shadow: 0 10px 24px rgba(16, 24, 40, 0.08);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      }
+
+      header,
+      main {
+        max-width: 1180px;
+        margin: 0 auto;
+        padding: 24px;
+      }
+
+      header {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 16px;
+        padding-bottom: 10px;
+      }
+
+      h1,
+      h2,
+      p {
+        margin: 0;
+      }
+
+      h1 {
+        font-size: 30px;
+        line-height: 1.2;
+      }
+
+      h2 {
+        font-size: 18px;
+      }
+
+      .muted {
+        color: var(--muted);
+      }
+
+      .upload-bar,
+      .filters,
+      .preview {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        box-shadow: var(--shadow);
+      }
+
+      .upload-bar {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 16px;
+        margin-bottom: 16px;
+        flex-wrap: wrap;
+      }
+
+      .filters {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 12px;
+        margin-bottom: 16px;
+        flex-wrap: wrap;
+      }
+
+      .filter-tabs,
+      .bulk-actions,
+      .card-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      button,
+      input::file-selector-button {
+        min-height: 36px;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        background: #ffffff;
+        color: var(--text);
+        cursor: pointer;
+        font: inherit;
+        padding: 7px 12px;
+      }
+
+      button.primary {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #ffffff;
+      }
+
+      button.danger {
+        color: var(--danger);
+      }
+
+      button.active {
+        background: var(--accent-soft);
+        border-color: var(--accent);
+        color: var(--accent);
+        font-weight: 600;
+      }
+
+      button:disabled {
+        cursor: not-allowed;
+        opacity: 0.55;
+      }
+
+      .library-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+        gap: 14px;
+        margin-bottom: 16px;
+      }
+
+      .asset-card {
+        display: grid;
+        grid-template-rows: auto 1fr auto;
+        gap: 12px;
+        min-height: 212px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 14px;
+        box-shadow: var(--shadow);
+      }
+
+      .asset-card.selected {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 3px var(--accent-soft), var(--shadow);
+      }
+
+      .card-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+
+      .asset-kind {
+        color: var(--success);
+        font-size: 13px;
+        font-weight: 700;
+      }
+
+      .asset-name {
+        font-size: 16px;
+        font-weight: 700;
+        overflow-wrap: anywhere;
+      }
+
+      .asset-meta {
+        display: grid;
+        gap: 6px;
+        color: var(--muted);
+        font-size: 13px;
+      }
+
+      .favorite {
+        color: #a15c00;
+        font-weight: 700;
+      }
+
+      .empty {
+        border: 1px dashed var(--line);
+        border-radius: 8px;
+        padding: 32px;
+        text-align: center;
+        color: var(--muted);
+      }
+
+      .preview {
+        padding: 16px;
+      }
+
+      pre {
+        min-height: 160px;
+        max-height: 420px;
+        overflow: auto;
+        white-space: pre-wrap;
+        word-break: break-word;
+        background: #101828;
+        color: #f9fafb;
+        border-radius: 8px;
+        padding: 16px;
+      }
+
+      @media (max-width: 720px) {
+        header,
+        main {
+          padding: 16px;
+        }
+
+        header {
+          align-items: flex-start;
+          flex-direction: column;
+        }
+
+        .upload-bar,
+        .filters {
+          align-items: stretch;
+          flex-direction: column;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div>
+        <h1>Weizhi 素材库</h1>
+        <p class="muted">按类型整理文档、图片和音频，收藏常用素材。</p>
+      </div>
+      <p class="muted" id="message">准备就绪</p>
+    </header>
+
+    <main>
+      <section class="upload-bar">
+        <input id="fileInput" type="file" accept=".txt,.md,.json,.csv,.pdf,.png,.jpg,.jpeg,.gif,.webp,.mp3,.wav,.m4a,.ogg" />
+        <button class="primary" id="uploadButton" type="button">上传素材</button>
+        <button id="refreshButton" type="button">刷新</button>
+      </section>
+
+      <section class="filters">
+        <div class="filter-tabs" aria-label="素材类型筛选">
+          <button class="active" type="button" data-filter="all">全部</button>
+          <button type="button" data-filter="document">文档</button>
+          <button type="button" data-filter="image">图片</button>
+          <button type="button" data-filter="audio">音频</button>
+        </div>
+        <div class="bulk-actions">
+          <span class="muted" id="selectedCount">已选 0 项</span>
+          <button class="danger" id="batchDeleteButton" type="button" disabled>批量删除</button>
+        </div>
+      </section>
+
+      <section class="library-grid" id="assetGrid"></section>
+
+      <section class="preview">
+        <h2>预览</h2>
+        <pre id="previewBox">请选择一个素材预览。</pre>
+      </section>
+    </main>
+
+    <script>
+      const fileInput = document.querySelector("#fileInput");
+      const uploadButton = document.querySelector("#uploadButton");
+      const refreshButton = document.querySelector("#refreshButton");
+      const assetGrid = document.querySelector("#assetGrid");
+      const previewBox = document.querySelector("#previewBox");
+      const message = document.querySelector("#message");
+      const selectedCount = document.querySelector("#selectedCount");
+      const batchDeleteButton = document.querySelector("#batchDeleteButton");
+      const filterButtons = document.querySelectorAll("[data-filter]");
+
+      let currentFilter = "all";
+      const selectedIds = new Set();
+
+      function showMessage(text) {
+        message.textContent = text;
+      }
+
+      function formatSize(size) {
+        if (size < 1024) return `${size} B`;
+        if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
+        return `${(size / 1024 / 1024).toFixed(1)} MB`;
+      }
+
+      function assetTypeLabel(type) {
+        return { document: "文档", image: "图片", audio: "音频" }[type] || type;
+      }
+
+      function escapeHtml(value) {
+        // 文件名来自用户上传，插入 innerHTML 前要转义，避免把文件名当成 HTML 执行。
+        return String(value)
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;")
+          .replaceAll('"', "&quot;")
+          .replaceAll("'", "&#039;");
+      }
+
+      function updateSelectionState() {
+        selectedCount.textContent = `已选 ${selectedIds.size} 项`;
+        batchDeleteButton.disabled = selectedIds.size === 0;
+      }
+
+      async function parseApiResponse(response) {
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          const error = data.error || { message: "请求失败" };
+          throw new Error(error.message);
+        }
+        return data;
+      }
+
+      async function loadFiles() {
+        const params = new URLSearchParams();
+        if (currentFilter !== "all") params.set("asset_type", currentFilter);
+        const files = await parseApiResponse(await fetch(`/api/files?${params}`));
+
+        selectedIds.clear();
+        updateSelectionState();
+        assetGrid.innerHTML = "";
+
+        if (files.length === 0) {
+          assetGrid.innerHTML = '<div class="empty">这里还没有素材。</div>';
+          return;
+        }
+
+        for (const item of files) {
+          const card = document.createElement("article");
+          card.className = "asset-card";
+          card.dataset.id = item.id;
+          card.innerHTML = `
+            <div class="card-top">
+              <label>
+                <input type="checkbox" data-action="select" data-id="${item.id}" />
+                选择
+              </label>
+              <span class="asset-kind">${escapeHtml(assetTypeLabel(item.asset_type))}</span>
+            </div>
+            <div>
+              <div class="asset-name">${escapeHtml(item.original_filename)}</div>
+              <div class="asset-meta">
+                <span>类型：${escapeHtml(item.file_type)}</span>
+                <span>大小：${formatSize(item.size)}</span>
+                <span>上传：${new Date(item.uploaded_at).toLocaleString()}</span>
+                <span class="${item.favorite ? "favorite" : ""}">${item.favorite ? "已收藏" : "未收藏"}</span>
+              </div>
+            </div>
+            <div class="card-actions">
+              <button type="button" data-action="preview" data-id="${item.id}">预览</button>
+              <a href="${item.download_url}"><button type="button">下载</button></a>
+              <button type="button" data-action="favorite" data-id="${item.id}" data-favorite="${item.favorite}">
+                ${item.favorite ? "取消收藏" : "收藏"}
+              </button>
+              <button class="danger" type="button" data-action="delete" data-id="${item.id}">删除</button>
+            </div>
+          `;
+          assetGrid.append(card);
+        }
+      }
+
+      async function uploadFile() {
+        if (!fileInput.files.length) {
+          showMessage("请选择文件。");
+          return;
+        }
+        const form = new FormData();
+        form.append("file", fileInput.files[0]);
+        await parseApiResponse(await fetch("/api/files/upload", { method: "POST", body: form }));
+        fileInput.value = "";
+        showMessage("上传完成。");
+        await loadFiles();
+      }
+
+      async function previewFile(id) {
+        const data = await parseApiResponse(await fetch(`/api/files/${id}/preview`));
+        previewBox.textContent = data.truncated ? `${data.content}\n\n[内容已截断]` : data.content;
+      }
+
+      async function deleteFile(id) {
+        await parseApiResponse(await fetch(`/api/files/${id}`, { method: "DELETE" }));
+        previewBox.textContent = "请选择一个素材预览。";
+        showMessage("删除完成。");
+        await loadFiles();
+      }
+
+      async function toggleFavorite(id, currentValue) {
+        await parseApiResponse(
+          await fetch(`/api/files/${id}/favorite`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ favorite: !currentValue }),
+          }),
+        );
+        showMessage("收藏状态已更新。");
+        await loadFiles();
+      }
+
+      async function batchDelete() {
+        const ids = Array.from(selectedIds);
+        if (ids.length === 0) return;
+        await parseApiResponse(
+          await fetch("/api/files/batch", {
+            method: "DELETE",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ids }),
+          }),
+        );
+        previewBox.textContent = "请选择一个素材预览。";
+        showMessage(`已删除 ${ids.length} 个素材。`);
+        await loadFiles();
+      }
+
+      uploadButton.addEventListener("click", () => uploadFile().catch((error) => showMessage(error.message)));
+      refreshButton.addEventListener("click", () => loadFiles().catch((error) => showMessage(error.message)));
+      batchDeleteButton.addEventListener("click", () => batchDelete().catch((error) => showMessage(error.message)));
+
+      for (const button of filterButtons) {
+        button.addEventListener("click", () => {
+          currentFilter = button.dataset.filter;
+          for (const item of filterButtons) item.classList.toggle("active", item === button);
+          loadFiles().catch((error) => showMessage(error.message));
+        });
+      }
+
+      assetGrid.addEventListener("click", (event) => {
+        const target = event.target;
+        if (!(target instanceof HTMLButtonElement)) return;
+        const id = target.dataset.id;
+        if (target.dataset.action === "preview") previewFile(id).catch((error) => showMessage(error.message));
+        if (target.dataset.action === "delete") deleteFile(id).catch((error) => showMessage(error.message));
+        if (target.dataset.action === "favorite") {
+          toggleFavorite(id, target.dataset.favorite === "true").catch((error) => showMessage(error.message));
+        }
+      });
+
+      assetGrid.addEventListener("change", (event) => {
+        const target = event.target;
+        if (!(target instanceof HTMLInputElement) || target.dataset.action !== "select") return;
+        const card = target.closest(".asset-card");
+        if (target.checked) selectedIds.add(target.dataset.id);
+        if (!target.checked) selectedIds.delete(target.dataset.id);
+        if (card) card.classList.toggle("selected", target.checked);
+        updateSelectionState();
+      });
+
+      loadFiles().catch((error) => showMessage(error.message));
+    </script>
+  </body>
+</html>
