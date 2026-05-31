@@ -33,6 +33,9 @@ class FileRecord(BaseModel):
     preview_url: str
     download_url: str
     favorite: bool = False
+    folder: str | None = None
+    tags: list[str] = Field(default_factory=list)
+    note: str | None = None
 
 
 class FilePreview(BaseModel):
@@ -57,6 +60,14 @@ class FavoriteUpdate(BaseModel):
     favorite: bool
 
 
+class FileMetadataUpdate(BaseModel):
+    """文件分类元数据更新请求。"""
+
+    folder: str | None = None
+    tags: list[str] = Field(default_factory=list)
+    note: str | None = None
+
+
 class BatchDeleteRequest(BaseModel):
     """批量删除请求。"""
 
@@ -67,4 +78,25 @@ class BatchDeleteResult(BaseModel):
     """批量删除响应。"""
 
     deleted: bool
+    ids: list[str]
+
+
+class BatchMoveRequest(BaseModel):
+    """批量移动文件夹请求。"""
+
+    ids: list[str] = Field(min_length=1)
+    folder: str | None = None
+
+
+class BatchTagRequest(BaseModel):
+    """批量添加标签请求。"""
+
+    ids: list[str] = Field(min_length=1)
+    tags: list[str] = Field(min_length=1)
+
+
+class BatchUpdateResult(BaseModel):
+    """批量分类更新响应。"""
+
+    updated: bool
     ids: list[str]

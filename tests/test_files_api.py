@@ -43,6 +43,9 @@ def test_upload_list_preview_download_and_delete_text_file(client: TestClient) -
     assert uploaded["file_type"] == "txt"
     assert uploaded["asset_type"] == "document"
     assert uploaded["favorite"] is False
+    assert uploaded["folder"] is None
+    assert uploaded["tags"] == []
+    assert uploaded["note"] is None
     assert uploaded["size"] == len(b"hello fastapi")
     assert uploaded["preview_url"].endswith("/preview")
     assert uploaded["download_url"].endswith("/download")
@@ -70,6 +73,20 @@ def test_upload_list_preview_download_and_delete_text_file(client: TestClient) -
     assert delete_response.status_code == 200
     assert delete_response.json() == {"deleted": True, "id": uploaded["id"]}
     assert client.get("/api/files").json() == []
+
+
+def test_uploaded_file_has_default_metadata_fields(client: TestClient) -> None:
+    """新上传文件应带有空分类元数据，方便前端稳定展示。"""
+    response = client.post(
+        "/api/files/upload",
+        files={"file": ("note.txt", b"hello", "text/plain")},
+    )
+
+    assert response.status_code == 201
+    uploaded = response.json()
+    assert uploaded["folder"] is None
+    assert uploaded["tags"] == []
+    assert uploaded["note"] is None
 
 
 def test_upload_rejects_unsupported_extension(client: TestClient) -> None:
@@ -274,6 +291,102 @@ def test_favorite_file_and_filter_favorites(client: TestClient) -> None:
     assert second["id"] not in {item["id"] for item in favorites}
 
 
+def test_update_file_metadata_normalizes_folder_tags_and_note(client: TestClient) -> None:
+    """单文件分类编辑应规范化文件夹、标签和备注。"""
+    uploaded = client.post(
+        "/api/files/upload",
+        files={"file": ("a.txt", b"a", "text/plain")},
+    ).json()
+
+    response = client.patch(
+        f"/api/files/{uploaded['id']}/metadata",
+        json={
+            "folder": " 学习资料 ",
+            "tags": [" python ", "", "fastapi", "python"],
+            "note": " 入门 ",
+        },
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["folder"] == "学习资料"
+    assert data["tags"] == ["python", "fastapi"]
+    assert data["note"] == "入门"
+
+
+def test_blank_metadata_values_are_stored_as_empty_metadata(client: TestClient) -> None:
+    """空白文件夹、标签和备注应被清理成空元数据。"""
+    uploaded = client.post(
+        "/api/files/upload",
+        files={"file": ("a.txt", b"a", "text/plain")},
+    ).json()
+
+    response = client.patch(
+        f"/api/files/{uploaded['id']}/metadata",
+        json={"folder": "   ", "tags": [" ", ""], "note": ""},
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["folder"] is None
+    assert data["tags"] == []
+    assert data["note"] is None
+
+
+def test_list_files_can_filter_by_folder_and_uncategorized(client: TestClient) -> None:
+    """文件列表应能按指定文件夹和未分类状态筛选。"""
+    first = client.post("/api/files/upload", files={"file": ("a.txt", b"a", "text/plain")}).json()
+    second = client.post("/api/files/upload", files={"file": ("b.txt", b"b", "text/plain")}).json()
+    client.patch(
+        f"/api/files/{first['id']}/metadata",
+        json={"folder": "学习资料", "tags": [], "note": None},
+    )
+
+    folder_response = client.get("/api/files", params={"folder": "学习资料"})
+    uncategorized_response = client.get("/api/files", params={"folder": "__none__"})
+
+    assert folder_response.status_code == 200
+    assert uncategorized_response.status_code == 200
+    assert [item["id"] for item in folder_response.json()] == [first["id"]]
+    assert [item["id"] for item in uncategorized_response.json()] == [second["id"]]
+
+
+def test_list_files_can_filter_by_tag(client: TestClient) -> None:
+    """文件列表应能筛选包含指定标签的文件。"""
+    first = client.post("/api/files/upload", files={"file": ("a.txt", b"a", "text/plain")}).json()
+    second = client.post("/api/files/upload", files={"file": ("b.txt", b"b", "text/plain")}).json()
+    client.patch(
+        f"/api/files/{first['id']}/metadata",
+        json={"folder": None, "tags": ["python"], "note": None},
+    )
+    client.patch(
+        f"/api/files/{second['id']}/metadata",
+        json={"folder": None, "tags": ["docs"], "note": None},
+    )
+
+    response = client.get("/api/files", params={"tag": "python"})
+
+    assert response.status_code == 200
+    assert [item["id"] for item in response.json()] == [first["id"]]
+
+
+def test_folder_and_tag_summary_endpoints_return_sorted_values(client: TestClient) -> None:
+    """文件夹和标签汇总接口应返回去重后的排序值。"""
+    first = client.post("/api/files/upload", files={"file": ("a.txt", b"a", "text/plain")}).json()
+    second = client.post("/api/files/upload", files={"file": ("b.txt", b"b", "text/plain")}).json()
+    client.patch(
+        f"/api/files/{first['id']}/metadata",
+        json={"folder": "B", "tags": ["python", "fastapi"], "note": None},
+    )
+    client.patch(
+        f"/api/files/{second['id']}/metadata",
+        json={"folder": "A", "tags": ["docs", "python"], "note": None},
+    )
+
+    assert client.get("/api/files/folders").json() == ["A", "B"]
+    assert client.get("/api/files/tags").json() == ["docs", "fastapi", "python"]
+
+
 def test_batch_delete_removes_files_and_records(client: TestClient) -> None:
     """批量删除应删除多个物理文件和对应索引记录。"""
     first = client.post("/api/files/upload", files={"file": ("a.txt", b"a", "text/plain")}).json()
@@ -290,3 +403,52 @@ def test_batch_delete_removes_files_and_records(client: TestClient) -> None:
     assert response.json() == {"deleted": True, "ids": [first["id"], third["id"]]}
     remaining_ids = {item["id"] for item in client.get("/api/files").json()}
     assert remaining_ids == {second["id"]}
+
+
+def test_batch_move_updates_multiple_files(client: TestClient) -> None:
+    """批量移动应把多个文件更新到同一个文件夹。"""
+    first = client.post("/api/files/upload", files={"file": ("a.txt", b"a", "text/plain")}).json()
+    second = client.post("/api/files/upload", files={"file": ("b.txt", b"b", "text/plain")}).json()
+
+    response = client.patch(
+        "/api/files/batch/folder",
+        json={"ids": [first["id"], second["id"]], "folder": "归档"},
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {"updated": True, "ids": [first["id"], second["id"]]}
+    folders = {item["id"]: item["folder"] for item in client.get("/api/files").json()}
+    assert folders[first["id"]] == "归档"
+    assert folders[second["id"]] == "归档"
+
+
+def test_batch_add_tags_merges_existing_tags(client: TestClient) -> None:
+    """批量加标签应合并旧标签，并保持首次出现顺序。"""
+    uploaded = client.post("/api/files/upload", files={"file": ("a.txt", b"a", "text/plain")}).json()
+    client.patch(
+        f"/api/files/{uploaded['id']}/metadata",
+        json={"folder": None, "tags": ["python"], "note": None},
+    )
+
+    response = client.patch(
+        "/api/files/batch/tags",
+        json={"ids": [uploaded["id"]], "tags": ["fastapi", "python"]},
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {"updated": True, "ids": [uploaded["id"]]}
+    assert client.get("/api/files").json()[0]["tags"] == ["python", "fastapi"]
+
+
+def test_batch_metadata_update_is_atomic_when_id_is_missing(client: TestClient) -> None:
+    """批量分类遇到缺失 id 时不应更新任何文件。"""
+    uploaded = client.post("/api/files/upload", files={"file": ("a.txt", b"a", "text/plain")}).json()
+
+    response = client.patch(
+        "/api/files/batch/folder",
+        json={"ids": [uploaded["id"], "missing"], "folder": "归档"},
+    )
+
+    assert response.status_code == 404
+    assert response.json()["error"]["details"] == {"ids": ["missing"]}
+    assert client.get("/api/files").json()[0]["folder"] is None
