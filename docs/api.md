@@ -48,6 +48,9 @@ Content-Type: multipart/form-data
 - `preview_url`：预览地址
 - `download_url`：下载地址
 - `favorite`：是否收藏
+- `folder`：文件夹名，未分类时为 `null`
+- `tags`：标签数组
+- `note`：备注，未填写时为 `null`
 
 ## 文件列表
 
@@ -61,12 +64,42 @@ GET /api/files
 
 - `asset_type=document|image|audio`
 - `favorite=true|false`
+- `folder=文件夹名`
+- `folder=__none__`：只看未分类文件
+- `tag=标签名`
 
 示例：
 
 ```http
 GET /api/files?asset_type=image
 GET /api/files?favorite=true
+GET /api/files?folder=学习资料
+GET /api/files?folder=__none__
+GET /api/files?tag=python
+```
+
+## 文件夹列表
+
+```http
+GET /api/files/folders
+```
+
+返回当前文件索引里出现过的非空文件夹名，按名称排序：
+
+```json
+["归档", "学习资料"]
+```
+
+## 标签列表
+
+```http
+GET /api/files/tags
+```
+
+返回当前文件索引里出现过的标签名，按名称排序：
+
+```json
+["fastapi", "python", "资料"]
 ```
 
 ## 文件预览
@@ -124,6 +157,31 @@ Content-Type: application/json
 
 响应返回更新后的文件记录。
 
+## 更新分类元数据
+
+```http
+PATCH /api/files/{file_id}/metadata
+Content-Type: application/json
+```
+
+请求：
+
+```json
+{
+  "folder": "学习资料",
+  "tags": ["python", "fastapi"],
+  "note": "FastAPI 入门资料"
+}
+```
+
+规则：
+
+- `folder` 为空白字符串时保存为 `null`。
+- `tags` 会去掉空白标签并按首次出现顺序去重。
+- `note` 为空白字符串时保存为 `null`。
+
+响应返回更新后的文件记录。
+
 ## 文件删除
 
 ```http
@@ -150,6 +208,56 @@ Content-Type: application/json
 
 ```json
 {
+  "ids": ["id1", "id2"]
+}
+```
+
+## 批量移动文件夹
+
+```http
+PATCH /api/files/batch/folder
+Content-Type: application/json
+```
+
+请求：
+
+```json
+{
+  "ids": ["id1", "id2"],
+  "folder": "归档"
+}
+```
+
+响应：
+
+```json
+{
+  "updated": true,
+  "ids": ["id1", "id2"]
+}
+```
+
+## 批量添加标签
+
+```http
+PATCH /api/files/batch/tags
+Content-Type: application/json
+```
+
+请求：
+
+```json
+{
+  "ids": ["id1", "id2"],
+  "tags": ["python", "资料"]
+}
+```
+
+响应：
+
+```json
+{
+  "updated": true,
   "ids": ["id1", "id2"]
 }
 ```

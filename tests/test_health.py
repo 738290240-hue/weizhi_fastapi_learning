@@ -16,3 +16,18 @@ def test_health_check_returns_ok() -> None:
 
     assert response.status_code == 200
     assert response.json() == {"status": "ok", "service": "weizhi-fastapi-learning"}
+
+
+def test_index_page_contains_metadata_management_controls() -> None:
+    """首页应暴露文件夹、标签和批量分类入口。"""
+    client = TestClient(app)
+
+    response = client.get("/")
+
+    assert response.status_code == 200
+    html = response.text
+    assert 'id="folderFilter"' in html
+    assert 'id="tagFilter"' in html
+    assert 'id="batchMoveButton"' in html
+    assert 'id="batchTagButton"' in html
+    assert "编辑分类" in html

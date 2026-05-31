@@ -1,6 +1,6 @@
 # 未至 FastAPI 学习项目
 
-这是一个从零开始的 Python + FastAPI 学习项目。当前第二阶段把文件查看器升级为 Weizhi 风格素材库：支持文档、图片、音频分类，收藏标记和批量删除。
+这是一个从零开始的 Python + FastAPI 学习项目。当前阶段把文件查看器升级为 Weizhi 风格素材库：支持文档、图片、音频分类，收藏标记、批量删除、文件夹、标签和备注。
 
 ## 技术栈
 
@@ -82,18 +82,25 @@ weizhi_fastapi_learning/
 - `GET /api/system/health`：健康检查
 - `POST /api/files/upload`：上传文档、图片、音频
 - `GET /api/files`：查看文件列表，支持素材类型和收藏筛选
+- `GET /api/files/folders`：查看当前所有文件夹
+- `GET /api/files/tags`：查看当前所有标签
 - `GET /api/files/{file_id}/preview`：预览文本文件，PDF 返回阶段提示
 - `GET /api/files/{file_id}/download`：安全下载文件
 - `PATCH /api/files/{file_id}/favorite`：更新收藏状态
+- `PATCH /api/files/{file_id}/metadata`：更新文件夹、标签和备注
 - `DELETE /api/files/{file_id}`：删除文件和索引记录
 - `DELETE /api/files/batch`：批量删除文件
-- `GET /`：素材库卡片页面，支持筛选、收藏、批量选择和批量删除
+- `PATCH /api/files/batch/folder`：批量移动文件夹
+- `PATCH /api/files/batch/tags`：批量添加标签
+- `GET /`：素材库卡片页面，支持筛选、收藏、分类编辑和批量操作
 
 ## 设计重点
 
 - 上传文件使用 `UploadFile`，适合处理浏览器表单上传。
 - 保存文件时使用 UUID 生成唯一文件名，避免覆盖和路径注入。
 - 服务层根据扩展名生成 `asset_type`，前端据此筛选文档、图片、音频。
+- 分类信息使用 `folder`、`tags`、`note` 三个字段，先保持单层文件夹，降低学习复杂度。
+- 标签和文件夹不单独建表，而是从文件索引动态汇总，便于理解数据流。
 - 下载和预览前进行安全路径解析，防止目录穿越攻击。
 - 上传文件有默认 50MB 大小限制，超限时会删除已写入的部分文件。
 - JSON 索引更新使用进程内锁和临时文件原子替换，避免并发请求互相覆盖。
@@ -107,6 +114,7 @@ weizhi_fastapi_learning/
 1. 打开 http://127.0.0.1:8021/
 2. 分别上传 `.txt`、`.png`、`.mp3` 文件。
 3. 点击“文档、图片、音频”筛选，确认卡片列表只显示对应类型。
-4. 点击卡片上的“收藏”，确认状态变成“已收藏”；再次点击应取消收藏。
-5. 勾选多个卡片，点击“批量删除”，确认卡片从页面消失。
-6. 打开 http://127.0.0.1:8021/docs ，对照 API 文档观察请求和响应结构。
+4. 点击卡片上的“编辑分类”，输入文件夹、标签和备注。
+5. 使用文件夹和标签下拉框筛选素材。
+6. 勾选多个卡片，分别测试“批量移动”“批量加标签”“批量删除”。
+7. 打开 http://127.0.0.1:8021/docs ，对照 API 文档观察请求和响应结构。

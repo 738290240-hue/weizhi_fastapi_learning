@@ -93,6 +93,7 @@
       }
 
       .filter-tabs,
+      .metadata-filters,
       .bulk-actions,
       .card-actions {
         display: flex;
@@ -102,6 +103,7 @@
       }
 
       button,
+      select,
       input::file-selector-button {
         min-height: 36px;
         border: 1px solid var(--line);
@@ -190,6 +192,25 @@
         font-weight: 700;
       }
 
+      .tag-list {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+
+      .tag-chip {
+        border-radius: 999px;
+        background: var(--accent-soft);
+        color: var(--accent);
+        font-size: 12px;
+        font-weight: 600;
+        padding: 2px 8px;
+      }
+
+      .note-line {
+        color: var(--text);
+      }
+
       .empty {
         border: 1px dashed var(--line);
         border-radius: 8px;
@@ -256,8 +277,20 @@
           <button type="button" data-filter="image">图片</button>
           <button type="button" data-filter="audio">音频</button>
         </div>
+        <div class="metadata-filters">
+          <select id="folderFilter" aria-label="文件夹筛选">
+            <option value="">全部文件夹</option>
+            <option value="__none__">未分类</option>
+          </select>
+          <select id="tagFilter" aria-label="标签筛选">
+            <option value="">全部标签</option>
+          </select>
+          <button id="clearFiltersButton" type="button">清除筛选</button>
+        </div>
         <div class="bulk-actions">
           <span class="muted" id="selectedCount">已选 0 项</span>
+          <button id="batchMoveButton" type="button" disabled>批量移动</button>
+          <button id="batchTagButton" type="button" disabled>批量加标签</button>
           <button class="danger" id="batchDeleteButton" type="button" disabled>批量删除</button>
         </div>
       </section>
@@ -279,9 +312,16 @@
       const message = document.querySelector("#message");
       const selectedCount = document.querySelector("#selectedCount");
       const batchDeleteButton = document.querySelector("#batchDeleteButton");
+      const batchMoveButton = document.querySelector("#batchMoveButton");
+      const batchTagButton = document.querySelector("#batchTagButton");
+      const folderFilter = document.querySelector("#folderFilter");
+      const tagFilter = document.querySelector("#tagFilter");
+      const clearFiltersButton = document.querySelector("#clearFiltersButton");
       const filterButtons = document.querySelectorAll("[data-filter]");
 
       let currentFilter = "all";
+      let currentFolder = "";
+      let currentTag = "";
       const selectedIds = new Set();
 
       function showMessage(text) {
@@ -310,7 +350,23 @@
 
       function updateSelectionState() {
         selectedCount.textContent = `已选 ${selectedIds.size} 项`;
+        batchMoveButton.disabled = selectedIds.size === 0;
+        batchTagButton.disabled = selectedIds.size === 0;
         batchDeleteButton.disabled = selectedIds.size === 0;
+      }
+
+      function parseTagsInput(value) {
+        return String(value || "")
+          .split(",")
+          .map((tag) => tag.trim())
+          .filter(Boolean);
+      }
+
+      function renderTags(tags) {
+        if (!tags.length) return '<span class="muted">标签：无</span>';
+        return `<span>标签：</span><span class="tag-list">${tags
+          .map((tag) => `<span class="tag-chip">${escapeHtml(tag)}</span>`)
+          .join("")}</span>`;
       }
 
       async function parseApiResponse(response) {
@@ -325,6 +381,8 @@
       async function loadFiles() {
         const params = new URLSearchParams();
         if (currentFilter !== "all") params.set("asset_type", currentFilter);
+        if (currentFolder) params.set("folder", currentFolder);
+        if (currentTag) params.set("tag", currentTag);
         const files = await parseApiResponse(await fetch(`/api/files?${params}`));
 
         selectedIds.clear();
@@ -340,6 +398,9 @@
           const card = document.createElement("article");
           card.className = "asset-card";
           card.dataset.id = item.id;
+          card.dataset.folder = item.folder || "";
+          card.dataset.tags = (item.tags || []).join(", ");
+          card.dataset.note = item.note || "";
           card.innerHTML = `
             <div class="card-top">
               <label>
@@ -354,12 +415,16 @@
                 <span>类型：${escapeHtml(item.file_type)}</span>
                 <span>大小：${formatSize(item.size)}</span>
                 <span>上传：${new Date(item.uploaded_at).toLocaleString()}</span>
+                <span>文件夹：${escapeHtml(item.folder || "未分类")}</span>
+                <span>${renderTags(item.tags || [])}</span>
+                <span class="note-line">备注：${escapeHtml(item.note || "无")}</span>
                 <span class="${item.favorite ? "favorite" : ""}">${item.favorite ? "已收藏" : "未收藏"}</span>
               </div>
             </div>
             <div class="card-actions">
               <button type="button" data-action="preview" data-id="${item.id}">预览</button>
               <a href="${item.download_url}"><button type="button">下载</button></a>
+              <button type="button" data-action="metadata" data-id="${item.id}">编辑分类</button>
               <button type="button" data-action="favorite" data-id="${item.id}" data-favorite="${item.favorite}">
                 ${item.favorite ? "取消收藏" : "收藏"}
               </button>
@@ -368,6 +433,38 @@
           `;
           assetGrid.append(card);
         }
+      }
+
+      async function loadMetadataOptions() {
+        const [folders, tags] = await Promise.all([
+          parseApiResponse(await fetch("/api/files/folders")),
+          parseApiResponse(await fetch("/api/files/tags")),
+        ]);
+        const previousFolder = folderFilter.value;
+        const previousTag = tagFilter.value;
+        folderFilter.innerHTML = '<option value="">全部文件夹</option><option value="__none__">未分类</option>';
+        tagFilter.innerHTML = '<option value="">全部标签</option>';
+        for (const folder of folders) {
+          const option = document.createElement("option");
+          option.value = folder;
+          option.textContent = folder;
+          folderFilter.append(option);
+        }
+        for (const tag of tags) {
+          const option = document.createElement("option");
+          option.value = tag;
+          option.textContent = tag;
+          tagFilter.append(option);
+        }
+        folderFilter.value = [...folderFilter.options].some((option) => option.value === previousFolder) ? previousFolder : "";
+        tagFilter.value = [...tagFilter.options].some((option) => option.value === previousTag) ? previousTag : "";
+        currentFolder = folderFilter.value;
+        currentTag = tagFilter.value;
+      }
+
+      async function refreshLibrary() {
+        await loadMetadataOptions();
+        await loadFiles();
       }
 
       async function uploadFile() {
@@ -380,7 +477,7 @@
         await parseApiResponse(await fetch("/api/files/upload", { method: "POST", body: form }));
         fileInput.value = "";
         showMessage("上传完成。");
-        await loadFiles();
+        await refreshLibrary();
       }
 
       async function previewFile(id) {
@@ -392,7 +489,7 @@
         await parseApiResponse(await fetch(`/api/files/${id}`, { method: "DELETE" }));
         previewBox.textContent = "请选择一个素材预览。";
         showMessage("删除完成。");
-        await loadFiles();
+        await refreshLibrary();
       }
 
       async function toggleFavorite(id, currentValue) {
@@ -407,6 +504,28 @@
         await loadFiles();
       }
 
+      async function editMetadata(id) {
+        const card = [...document.querySelectorAll(".asset-card")].find((item) => item.dataset.id === id);
+        const currentFolderText = card?.dataset.folder || "";
+        const currentTagsText = card?.dataset.tags || "";
+        const currentNoteText = card?.dataset.note || "";
+        const folder = prompt("输入文件夹名称，留空表示未分类", currentFolderText);
+        if (folder === null) return;
+        const tagsText = prompt("输入标签，用英文逗号分隔", currentTagsText);
+        if (tagsText === null) return;
+        const note = prompt("输入备注，留空表示无备注", currentNoteText);
+        if (note === null) return;
+        await parseApiResponse(
+          await fetch(`/api/files/${id}/metadata`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ folder, tags: parseTagsInput(tagsText), note }),
+          }),
+        );
+        showMessage("分类信息已更新。");
+        await refreshLibrary();
+      }
+
       async function batchDelete() {
         const ids = Array.from(selectedIds);
         if (ids.length === 0) return;
@@ -419,12 +538,61 @@
         );
         previewBox.textContent = "请选择一个素材预览。";
         showMessage(`已删除 ${ids.length} 个素材。`);
-        await loadFiles();
+        await refreshLibrary();
+      }
+
+      async function batchMove() {
+        const ids = Array.from(selectedIds);
+        if (ids.length === 0) return;
+        const folder = prompt("移动到哪个文件夹？留空表示未分类", "");
+        if (folder === null) return;
+        await parseApiResponse(
+          await fetch("/api/files/batch/folder", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ids, folder }),
+          }),
+        );
+        showMessage(`已移动 ${ids.length} 个素材。`);
+        await refreshLibrary();
+      }
+
+      async function batchAddTags() {
+        const ids = Array.from(selectedIds);
+        if (ids.length === 0) return;
+        const tagsText = prompt("添加哪些标签？用英文逗号分隔", "");
+        if (tagsText === null) return;
+        await parseApiResponse(
+          await fetch("/api/files/batch/tags", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ids, tags: parseTagsInput(tagsText) }),
+          }),
+        );
+        showMessage(`已给 ${ids.length} 个素材添加标签。`);
+        await refreshLibrary();
       }
 
       uploadButton.addEventListener("click", () => uploadFile().catch((error) => showMessage(error.message)));
-      refreshButton.addEventListener("click", () => loadFiles().catch((error) => showMessage(error.message)));
+      refreshButton.addEventListener("click", () => refreshLibrary().catch((error) => showMessage(error.message)));
       batchDeleteButton.addEventListener("click", () => batchDelete().catch((error) => showMessage(error.message)));
+      batchMoveButton.addEventListener("click", () => batchMove().catch((error) => showMessage(error.message)));
+      batchTagButton.addEventListener("click", () => batchAddTags().catch((error) => showMessage(error.message)));
+      clearFiltersButton.addEventListener("click", () => {
+        currentFolder = "";
+        currentTag = "";
+        folderFilter.value = "";
+        tagFilter.value = "";
+        loadFiles().catch((error) => showMessage(error.message));
+      });
+      folderFilter.addEventListener("change", () => {
+        currentFolder = folderFilter.value;
+        loadFiles().catch((error) => showMessage(error.message));
+      });
+      tagFilter.addEventListener("change", () => {
+        currentTag = tagFilter.value;
+        loadFiles().catch((error) => showMessage(error.message));
+      });
 
       for (const button of filterButtons) {
         button.addEventListener("click", () => {
@@ -440,6 +608,7 @@
         const id = target.dataset.id;
         if (target.dataset.action === "preview") previewFile(id).catch((error) => showMessage(error.message));
         if (target.dataset.action === "delete") deleteFile(id).catch((error) => showMessage(error.message));
+        if (target.dataset.action === "metadata") editMetadata(id).catch((error) => showMessage(error.message));
         if (target.dataset.action === "favorite") {
           toggleFavorite(id, target.dataset.favorite === "true").catch((error) => showMessage(error.message));
         }
@@ -455,7 +624,7 @@
         updateSelectionState();
       });
 
-      loadFiles().catch((error) => showMessage(error.message));
+      refreshLibrary().catch((error) => showMessage(error.message));
     </script>
   </body>
 </html>
